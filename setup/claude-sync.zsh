@@ -75,6 +75,11 @@ claude-sync::sync_plugins() {
     # 未登録の marketplace の plugin は install が "not found in marketplace" で落ちる。
     # 先に未登録分だけ add する (add は settings.json のキー順を入れ替えることがあるので、
     # 初回 sync 後は差分を確認して戻す)。
+    #
+    # source.ref を宣言した marketplace は `<repo>#<ref>` で add する (Claude Code 公式の pin 形式。
+    # ref に commit の完全 SHA を書けば refresh・auto-update でもその commit から動かない)。
+    # 宣言と違う ref (または ref 無し) で登録済みの marketplace は list に出てこないので、
+    # 既存 PC もこの「未登録分だけ add」で宣言どおりの ref へ登録し直される。
     local known
     known="$(claude plugin marketplace list --json 2>/dev/null)" || known='[]'
     jq -r --argjson known "${known:-[]}" '
@@ -82,7 +87,7 @@ claude-sync::sync_plugins() {
         | (.extraKnownMarketplaces // {}) | to_entries[]
         | select(.key as $k | $have | index($k) | not)
         | select(.value.source.source == "github")
-        | .value.source.repo
+        | .value.source.repo + (.value.source.ref // "" | if . == "" then "" else "#" + . end)
     ' "${settings}" 2>/dev/null | while IFS= read -r repo; do
         claude plugin marketplace add "${repo}" &>/dev/null \
             && util::info "marketplace ${repo}: added" \

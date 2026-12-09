@@ -82,6 +82,27 @@ exit "${RTK_EXIT:-0}"
 EOF
     chmod +x "${bin_dir}/rtk"
 
+    # hermes-sync.zsh's Hermes CLI. Config keys always read as unset and writes
+    # succeed; `plugins install` materializes ~/.hermes/plugins/pstack/, which is
+    # what the health check looks for.
+    cat > "${bin_dir}/hermes" <<'EOF'
+#!/bin/bash
+echo "$*" >> "${HERMES_LOG}"
+case "$1 $2" in
+    "plugins list")
+        if [[ -d "${HERMES_HOME}/plugins/pstack" ]]; then
+            echo '[{"name":"pstack","status":"enabled"}]'
+        else
+            echo '[]'
+        fi
+        ;;
+    "plugins install") mkdir -p "${HERMES_HOME}/plugins/pstack" ;;
+    "config get"|"config unset") echo "Config key not set: ${@: -1}" >&2; exit 1 ;;
+esac
+exit 0
+EOF
+    chmod +x "${bin_dir}/hermes"
+
     cat > "${bin_dir}/darwin-rebuild" <<'EOF'
 #!/bin/bash
 echo "$*" >> "${DARWIN_REBUILD_LOG}"
@@ -185,10 +206,11 @@ setup() {
     SUDO_LOG="${BATS_TEST_TMPDIR}/sudo.log"
     RTK_LOG="${BATS_TEST_TMPDIR}/rtk.log"
     UV_LOG="${BATS_TEST_TMPDIR}/uv.log"
+    HERMES_LOG="${BATS_TEST_TMPDIR}/hermes.log"
     : > "${MISE_LOG}"; : > "${COREPACK_LOG}"; : > "${DEFAULTS_LOG}"
     : > "${GIT_LOG}"; : > "${CLAUDE_LOG}"; : > "${DARWIN_REBUILD_LOG}"; : > "${NIX_LOG}"; : > "${SUDO_LOG}"
-    : > "${RTK_LOG}"; : > "${UV_LOG}"
-    export NODE_BIN_DIR MISE_LOG COREPACK_LOG DEFAULTS_LOG GIT_LOG CLAUDE_LOG DARWIN_REBUILD_LOG NIX_LOG SUDO_LOG RTK_LOG UV_LOG
+    : > "${RTK_LOG}"; : > "${UV_LOG}"; : > "${HERMES_LOG}"
+    export NODE_BIN_DIR MISE_LOG COREPACK_LOG DEFAULTS_LOG GIT_LOG CLAUDE_LOG DARWIN_REBUILD_LOG NIX_LOG SUDO_LOG RTK_LOG UV_LOG HERMES_LOG
     _install_full_stubs "${STUB_BIN}"
     # A minimal, real-machine-shaped PATH (not this dev sandbox's own, often
     # huge, inherited PATH). migrate.zsh chains multiple `zsh <script>`
@@ -375,6 +397,15 @@ EOF
     [ -d "${HOME}/.hermes/plugins/rtk-rewrite" ]
     run cat "${RTK_LOG}"
     [[ "${output}" == *"init --agent hermes"* ]]
+    # pstack: Claude Code plugin via its marketplace, Hermes plugin via the catalog,
+    # and the Claude Code routing hook switched off by the linked user sheet.
+    run cat "${CLAUDE_LOG}"
+    [[ "${output}" == *"plugin marketplace add michael-denyer/pstack-claude#5613ca3276880e31a193fc10a899072f808968da"* ]]
+    [[ "${output}" == *"plugin install pstack@pstack-claude"* ]]
+    grep -qx 'session hook: off' "${HOME}/.claude/pstack-models.md"
+    [ -d "${HOME}/.hermes/plugins/pstack" ]
+    run grep -c "plugins install pstack" "${HERMES_LOG}"
+    [ "${output}" -eq 1 ]
     run cat "${DARWIN_REBUILD_LOG}"
     [[ "${output}" == *"switch --flake"* ]]
     run cat "${MISE_LOG}"
@@ -413,7 +444,10 @@ EOF
     [[ "${output}" == *"health check: 全ステップの実効果を確認しました"* ]]
 
     [ ! -e "${HOME}/.hermes/plugins/rtk-rewrite" ]
+    [ ! -e "${HOME}/.hermes/plugins/pstack" ]
     run cat "${RTK_LOG}"
+    [ -z "${output}" ]
+    run cat "${HERMES_LOG}"
     [ -z "${output}" ]
 }
 
@@ -753,6 +787,29 @@ EOF
     [ "${status}" -eq 1 ]
     [[ "${output}" == *"health check 失敗"* ]]
     [[ "${output}" == *"notion:"* ]]
+}
+
+@test "health check catches a Hermes pstack plugin that is missing after a success manifest" {
+    # hermes-sync.zsh fails open (an install failure is only a warning), so the
+    # health check is where a missing plugin surfaces.
+    MIGRATE_EUID_OVERRIDE=0 MIGRATE_SUDO_USER_OVERRIDE=testuser \
+        run zsh "${SETUP_DIR}/migrate.zsh" --apply
+    [ "${status}" -eq 0 ]
+
+    rm -rf "${HOME}/.hermes/plugins/pstack"
+
+    MIGRATE_EUID_OVERRIDE=501 run zsh "${SETUP_DIR}/migrate.zsh" --apply
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"health check 失敗"* ]]
+    [[ "${output}" == *"hermes-sync: ${HOME}/.hermes/plugins/pstack がありません。zsh ${SETUP_DIR}/hermes-sync.zsh を再実行してください"* ]]
+
+    # The advertised recovery converges: rerunning the standalone script places
+    # the plugin, and the next apply passes the health check.
+    run zsh "${SETUP_DIR}/hermes-sync.zsh"
+    [ "${status}" -eq 0 ]
+    MIGRATE_EUID_OVERRIDE=501 run zsh "${SETUP_DIR}/migrate.zsh" --apply
+    [ "${status}" -eq 0 ]
+    [ -d "${HOME}/.hermes/plugins/pstack" ]
 }
 
 @test "health check catches a jev-ultrafast revision that drifted from the declaration" {

@@ -209,6 +209,35 @@ JSON
     [ "${status}" -eq 0 ]
 }
 
+# ref を宣言した marketplace は `<repo>#<ref>` で add する (Claude Code の公式な pin 形式)。
+# list に無いものだけを add するので、宣言と違う ref で登録済みの marketplace (list からは
+# 見えなくなる) も、同じ経路で宣言どおりの ref へ登録し直される。ref の無い宣言は従来どおり。
+@test "plugin sync pins a marketplace that declares a ref, and leaves ref-less ones as before" {
+    _install_git_clone_stub "${STUB_BIN}"
+    mkdir -p "${HOME}/ghq/github.com/gotomts/skills"
+    (cd "${HOME}/ghq/github.com/gotomts/skills" && /usr/bin/git init -q)
+
+    cat > "${HOME}/.claude/settings.json" <<'JSON'
+{
+  "enabledPlugins": { "foo@foo": true, "baz@baz": true },
+  "extraKnownMarketplaces": {
+    "foo": { "source": { "source": "github", "repo": "example/foo", "ref": "0123456789abcdef0123456789abcdef01234567" } },
+    "baz": { "source": { "source": "github", "repo": "example/baz" } }
+  }
+}
+JSON
+
+    MARKETPLACES_JSON='[]' _install_claude_stub "${STUB_BIN}" '[]'
+
+    PATH="${STUB_BIN}:${PATH}" run zsh "${SETUP_DIR}/claude-sync.zsh"
+    [ "${status}" -eq 0 ]
+
+    run grep -c '^plugin marketplace add example/foo#0123456789abcdef0123456789abcdef01234567$' "${CLAUDE_LOG}"
+    [ "${output}" -eq 1 ]
+    run grep -c '^plugin marketplace add example/baz$' "${CLAUDE_LOG}"
+    [ "${output}" -eq 1 ]
+}
+
 @test "plugin sync finds claude via util::ensure_homebrew_path even when the ambient PATH excludes it (models /etc/zshenv clobbering the delegated PATH, real-machine incident 2026-08-23)" {
     # Real incident: nix-darwin's system-wide /etc/zshenv unconditionally
     # overwrites PATH on every zsh startup with a fixed list that excludes

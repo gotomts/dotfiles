@@ -288,7 +288,8 @@
     "ponytail@ponytail": true,
     "1password@1password": false,
     "context-mode@context-mode": true,
-    "yomiyasu@yomiyasu": true
+    "yomiyasu@yomiyasu": true,
+    "pstack@pstack-claude": true
   },
   "extraKnownMarketplaces": {
     "claude-collections": {
@@ -355,6 +356,13 @@
       "source": {
         "source": "github",
         "repo": "nanaism/yomiyasu"
+      }
+    },
+    "pstack-claude": {
+      "source": {
+        "source": "github",
+        "repo": "michael-denyer/pstack-claude",
+        "ref": "5613ca3276880e31a193fc10a899072f808968da"
       }
     }
   },

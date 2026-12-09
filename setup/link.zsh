@@ -88,6 +88,8 @@ fs::link_file "${DOTFILES_ROOT}/claude/hooks/one-question-per-turn.py" \
     "${HOME}/.claude/hooks/one-question-per-turn.py"
 fs::link_file "${DOTFILES_ROOT}/claude/hooks/destructive-command-guard.py" \
     "${HOME}/.claude/hooks/destructive-command-guard.py"
+# pstack plugin の user sheet（SessionStart routing を OFF にする宣言）
+fs::link_file "${DOTFILES_ROOT}/claude/pstack-models.md" "${HOME}/.claude/pstack-models.md"
 # i-have-adhd プラグインの常時適用マーカー
 fs::ensure_realfile "${HOME}/.claude/.i-have-adhd-always"
 

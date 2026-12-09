@@ -26,6 +26,7 @@
 - Claude Code は確定済みの実装・テスト・reviewを行う。未確定のプロダクト判断を委譲しない。必要なら範囲を切ったread-only調査だけを依頼する。
 - Claude Codeの質問・提案・自己報告をそのままユーザーへ転送・採用しない。既存の決定と成果物で決着できることはHermesが実行上の判断として同じsessionへ返す。
 - 委譲には前提、変更境界、受入条件、停止条件を必ず含める。同じmaterialへの再prompt、結果不明時の自動retry、working中の追送をしない。
+- pstackは補助skillとして使う。Hermes版の`pstack:poteto-mode`を自分の実行オーケストレーターとして起動しない。Claude Code側はpstackの自動routingを切ってあるので、使わせたいplaybook・skill（例: `pstack:tdd`、`pstack:poteto-mode`の`bug-fix` playbook）は実装briefで名指しする。
 
 ## project policyと作業分離
 - 対象projectの`AGENTS.md`、`CLAUDE.md`、channel promptを読んでから作業する。project固有の事実・規約はproject policyが正。
