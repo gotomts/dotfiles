@@ -1,7 +1,7 @@
 #!/bin/zsh
 # setup/hermes-sync.zsh
 #
-# Tier 2: Hermes Agent 側の宣言を running config へ同期する。互いに独立した 3 つを持つ。
+# Tier 2: Hermes Agent 側の宣言を running config へ同期する。互いに独立した 4 つを持つ。
 #   1. RTK 連携プラグイン: `rtk init --agent hermes` が ~/.hermes/plugins/rtk-rewrite/ を作り、
 #      ~/.hermes/config.yaml の plugins.enabled に登録する。
 #   2. Sentry 公式 MCP server: `hermes config set mcp_servers.sentry <JSON>` で登録する
@@ -10,6 +10,8 @@
 #   3. browser real-profile: `hermes config set --force browser.*` で snapshot 経路と複製元を
 #      固定し、旧 computer_use.grant_existing_profile を `hermes config unset` で消す (詳細は
 #      hermes-sync::sync_browser_profile のコメント)。
+#   4. pstack plugin: catalog 版 pstack を commit 固定で `hermes plugins install` し有効化する
+#      (詳細は hermes-sync::sync_pstack_plugin のコメント)。
 #
 # なぜ Tier 1 (symlink) ではないか:
 #   ~/.hermes/config.yaml は Hermes が動的に書き換える running config なので symlink・追跡
@@ -240,9 +242,67 @@ hermes-sync::sync_browser_profile() {
     fi
 }
 
+# hermes-sync::sync_pstack_plugin
+#   Hermes 版 pstack (catalog: Cloeille/pstack) を補助 skill として入れる。plugin が登録するのは
+#   `pstack:<name>` の read-only skill だけで、hook・tool・middleware は持たない (固定している
+#   commit の根拠は setup/lib/hermes.zsh の HERMES_PSTACK_REF)。ここでも hook や routing、skill の
+#   有効・無効は一切足さない。poteto-mode を自分から起動しない規約は claude/hermes/SOUL.md 側にある。
+#
+#   既存状態の扱い:
+#     - 一覧に無い → `install --ref <SHA> --enable` で入れて有効化する
+#     - 一覧にある (状態を問わず) → 何もしない。disabled は人間が意図して止めた可能性があるので
+#       enable し直さず、有効でなければ warning だけ出す
+#     - 一覧の取得失敗・解釈不能 → 既存状態が読めていないので何もしない
+#   install は導入済みだと exit 1 になる (`already exists`) ので、一覧での判定が冪等性の担保。
+#   非対話: --enable が有効化の確認を飛ばし、stdin を /dev/null にして tty 判定の対話経路を
+#   通さない。Python 依存の同意 (--yes-deps) は自動承認しない — 依存を持つ版に変わったら
+#   install が拒否され、fail-open の warning で人間に戻る。
+hermes-sync::sync_pstack_plugin() {
+    if ! hermes::is_installed "${HOME}"; then
+        util::skip "$(hermes::config "${HOME}") が無いため pstack plugin の同期をスキップします"
+        return 0
+    fi
+    if ! command -v hermes &>/dev/null; then
+        util::warning "hermes コマンドが見つからないため pstack plugin の同期をスキップします"
+        return 0
+    fi
+    if ! command -v jq &>/dev/null; then
+        util::warning "jq 未インストール、pstack plugin の同期をスキップ (nix/modules/darwin/homebrew.nix で宣言済み)"
+        return 0
+    fi
+
+    local hermes_home list plugin_status
+    hermes_home="$(hermes::home "${HOME}")"
+
+    if ! list="$(HERMES_HOME="${hermes_home}" hermes plugins list --json --user </dev/null 2>/dev/null)" \
+        || ! plugin_status="$(jq -er --arg n "${HERMES_PSTACK_PLUGIN_ID}" \
+            'map(select(.name == $n))[0].status // ""' <<< "${list}" 2>/dev/null)"; then
+        util::warning "hermes plugins list の結果を取得・解釈できません。pstack は変更しません"
+        return 0
+    fi
+
+    if [[ -n "${plugin_status}" ]]; then
+        if [[ "${plugin_status}" == "enabled" ]]; then
+            util::skip "Hermes plugin ${HERMES_PSTACK_PLUGIN_ID} は導入済み"
+        else
+            util::warning "Hermes plugin ${HERMES_PSTACK_PLUGIN_ID} は導入済みですが有効になっていません (状態: ${plugin_status})。使うなら hermes plugins enable ${HERMES_PSTACK_PLUGIN_ID}"
+        fi
+        return 0
+    fi
+
+    util::action "Hermes plugin ${HERMES_PSTACK_PLUGIN_ID} を導入します (${HERMES_PSTACK_REF})"
+    if ! HERMES_HOME="${hermes_home}" hermes plugins install "${HERMES_PSTACK_PLUGIN_ID}" \
+        --ref "${HERMES_PSTACK_REF}" --enable </dev/null >/dev/null; then
+        util::warning "hermes plugins install ${HERMES_PSTACK_PLUGIN_ID} に失敗"
+        return 0
+    fi
+    util::info "Hermes plugin ${HERMES_PSTACK_PLUGIN_ID}: $(hermes::pstack_plugin_dir "${HOME}")。gateway への反映は人間が \`hermes gateway restart\` で行ってください"
+}
+
 hermes-sync::sync_rtk_plugin
 hermes-sync::sync_sentry_mcp
 hermes-sync::sync_browser_profile
+hermes-sync::sync_pstack_plugin
 
 util::info "=== Tier 2: Hermes sync 完了 ==="
 exit 0

@@ -142,13 +142,47 @@ SENTRY_DECL='{"url":"https://mcp.sentry.dev/mcp","auth":"oauth","enabled":true}'
 #   hermes config set [--force] <section.key> <v> -> writes only that key
 #                                                    (true/false -> bool, {...} -> mapping, else string)
 #   hermes config unset <section.key>             -> removes only that key, or exit 1 + "Config key not set: <key>"
+#   hermes plugins list --json --user             -> [] or [{"name":"pstack","status":...}]
+#   hermes plugins install pstack ... [--enable]  -> creates ${HERMES_HOME}/plugins/pstack,
+#                                                    or exit 1 when it already exists
 # State is one JSON map per top-level section in ${HERMES_HOME}/<section>.json (the
 # mcp_servers map lives in mcp_servers.json), so a test can assert that sibling keys
-# survive. Every call's argv and HERMES_HOME are logged.
+# survive. The pstack plugin's status lives in ${HERMES_HOME}/plugins/pstack/.status.
+# Every call's argv and HERMES_HOME are logged.
 _install_hermes_stub() {
     cat > "${STUB_BIN}/hermes" <<'EOF2'
 #!/bin/bash
 echo "HERMES_HOME=${HERMES_HOME} $*" >> "${HERMES_LOG}"
+if [[ "$1" == "plugins" ]]; then
+    dir="${HERMES_HOME}/plugins/pstack"
+    case "$2" in
+        list)
+            case "${HERMES_PLUGINS_LIST_MODE:-}" in
+                error) echo "Traceback" >&2; exit 2 ;;
+                invalid) echo "not-json"; exit 0 ;;
+            esac
+            if [[ -d "${dir}" ]]; then
+                jq -nc --arg s "$(<"${dir}/.status")" \
+                    '[{name:"pstack",status:$s,source:"catalog:community@ac5e5ab5"}]'
+            else
+                echo '[]'
+            fi
+            ;;
+        install)
+            if [[ "${HERMES_INSTALL_EXIT:-0}" -ne 0 ]]; then
+                echo "boom" >&2
+                exit "${HERMES_INSTALL_EXIT}"
+            fi
+            if [[ -d "${dir}" ]]; then
+                echo "Error: Plugin 'pstack' already exists." >&2
+                exit 1
+            fi
+            mkdir -p "${dir}"
+            if [[ " $* " == *" --enable "* ]]; then echo enabled; else echo "not enabled"; fi > "${dir}/.status"
+            ;;
+    esac
+    exit 0
+fi
 sub="$2"
 shift 2
 [[ "$1" == --* ]] && shift
@@ -433,4 +467,79 @@ _assert_get_failure_is_noop() {
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"computer_use.grant_existing_profile が想定外の失敗"* ]]
     [[ "${output}" != *"SECRET"* ]]
+}
+
+# --- pstack (hermes plugins install pstack, catalog 版 = Cloeille/pstack) ---
+
+@test "pstack: installs the catalog plugin pinned to a commit and enabled, without prompts" {
+    _install_hermes
+    _install_hermes_stub
+
+    run zsh "${SETUP_DIR}/hermes-sync.zsh"
+    [ "${status}" -eq 0 ]
+    [ "$(<"${HOME}/.hermes/plugins/pstack/.status")" == "enabled" ]
+
+    # --enable skips the enable confirmation; --ref pins the commit whose metadata
+    # was checked to declare no hooks. Written against ~/.hermes, not an inherited HERMES_HOME.
+    run grep "plugins install" "${HERMES_LOG}"
+    [ "${#lines[@]}" -eq 1 ]
+    [[ "${output}" =~ ^"HERMES_HOME=${HOME}/.hermes plugins install pstack --ref "[0-9a-f]{40}" --enable"$ ]]
+
+    # The sync only lists and installs: it adds no hooks, routing, skill toggles or
+    # tool-override grants on top of what the plugin itself declares.
+    run grep -c "pstack\|plugins\|skills\|hooks" "${HERMES_LOG}"
+    [ "${output}" -eq 2 ]
+}
+
+@test "pstack: re-running skips an installed plugin (no duplicate install)" {
+    _install_hermes
+    _install_hermes_stub
+    _install_rtk_stub
+
+    run zsh "${SETUP_DIR}/hermes-sync.zsh"
+    [ "${status}" -eq 0 ]
+    run zsh "${SETUP_DIR}/hermes-sync.zsh"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Hermes plugin pstack は導入済み"* ]]
+    [[ "${output}" != *$'\e[33m'* ]]
+
+    run grep -c "plugins install" "${HERMES_LOG}"
+    [ "${output}" -eq 1 ]
+}
+
+@test "pstack: an installed but not enabled plugin is left alone with a warning" {
+    _install_hermes
+    _install_hermes_stub
+    mkdir -p "${HOME}/.hermes/plugins/pstack"
+    echo disabled > "${HOME}/.hermes/plugins/pstack/.status"
+
+    run zsh "${SETUP_DIR}/hermes-sync.zsh"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"有効になっていません"* ]]
+    [ "$(<"${HOME}/.hermes/plugins/pstack/.status")" == "disabled" ]
+    run grep -cE "plugins (install|enable)" "${HERMES_LOG}"
+    [ "${output}" -eq 0 ]
+}
+
+@test "pstack: an install failure fails open" {
+    _install_hermes
+    _install_hermes_stub
+
+    HERMES_INSTALL_EXIT=1 run zsh "${SETUP_DIR}/hermes-sync.zsh"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"hermes plugins install pstack に失敗"* ]]
+    [ ! -e "${HOME}/.hermes/plugins/pstack" ]
+}
+
+@test "pstack: an unreadable plugin list does not install" {
+    _install_hermes
+    _install_hermes_stub
+
+    for mode in error invalid; do
+        HERMES_PLUGINS_LIST_MODE="${mode}" run zsh "${SETUP_DIR}/hermes-sync.zsh"
+        [ "${status}" -eq 0 ]
+        [[ "${output}" == *"pstack は変更しません"* ]]
+    done
+    run grep -c "plugins install" "${HERMES_LOG}"
+    [ "${output}" -eq 0 ]
 }

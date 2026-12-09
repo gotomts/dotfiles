@@ -179,6 +179,28 @@ symlink 越しに即座に反映される。再実行が必要なのは「`setup
   - 読み取りだけでなく書き込み系ツールも持ち、何ができるかは Sentry 側で付与した認可
     スコープに従う。
 
+  さらに Hermes 版 pstack（plugin catalog の `pstack`、実体は `Cloeille/pstack`）を補助 skill
+  として入れる。`hermes plugins list --json --user` に無いときだけ
+  `hermes plugins install pstack --ref <SHA> --enable` を stdin なしで呼ぶ。SHA は
+  `setup/lib/hermes.zsh` の `HERMES_PSTACK_REF` で固定し、その commit は skill 登録だけで
+  hook・tool・middleware を持たない（catalog の metadata でも Hooks は none）。一覧に既に
+  あれば状態を問わず何もしない（disabled は enable し直さず warning だけ）。Python 依存の
+  同意は自動承認しない。一覧が読めない・install 失敗はどちらも fail-open。poteto-mode を
+  Hermes が自分から起動しない規約は `claude/hermes/SOUL.md` にある。health check は
+  Hermes 導入済みかつ `hermes` があるとき `~/.hermes/plugins/pstack/` の実在を要求する。
+
+  Claude Code 版 pstack（`pstack@pstack-claude`）は `claude-sync.zsh` の plugin 同期で入る。
+  SessionStart hook を持つので、marketplace は `claude/settings.json` の
+  `extraKnownMarketplaces.pstack-claude.source.ref` で hook を確認した commit
+  （`5613ca3276880e31a193fc10a899072f808968da`）へ固定する。plugin の source は marketplace 内の
+  相対パスなので、この ref が plugin の中身まで固定し、`claude plugin marketplace update` /
+  `claude plugin update` でも動かない。`claude-sync.zsh` は ref を宣言した marketplace を
+  `<repo>#<ref>` で add する。宣言と違う ref で登録済みのものは `marketplace list` に出ないため、
+  既存 PC も同じ「未登録分だけ add」で宣言の ref へ登録し直される。固定を上げるときは新しい
+  commit の hook を確かめ、`settings.json` と `setup/tests/claude-settings.bats` を一緒に変える。
+  SessionStart hook の routing 注入は、pstack 公式の user sheet `claude/pstack-models.md`
+  （`session hook: off`）を Tier 1 が `~/.claude/pstack-models.md` へ symlink して止める。
+
 - `claude-code.zsh`: Claude Code CLI をネイティブ版として `${HOME}/.local/bin` へ導入する。
   以前は Homebrew cask (`claude-code`) で管理していたが、cask 版は Claude Code 自身の
   バックグラウンド自動更新が効かず、`brew upgrade` を回した PC だけが新しい版になるため

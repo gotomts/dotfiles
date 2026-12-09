@@ -52,6 +52,10 @@ SETUP_DIR="$(cd "$(dirname "${BATS_TEST_FILENAME}")/.." && pwd)"
     # -f は symlink を辿るので、リンク先を消したときの dangling も検出する
     [ -f "${tmp_home}/.claude/hooks/destructive-command-guard.py" ]
     [ -f "${tmp_home}/.claude/.i-have-adhd-always" ]
+    # pstack の SessionStart hook が読む user sheet。hook と同じ判定 (完全一致の行) で
+    # routing OFF の宣言が読込経路 (~/.claude/pstack-models.md) に届いていることを見る。
+    [ -L "${tmp_home}/.claude/pstack-models.md" ]
+    grep -qx 'session hook: off' "${tmp_home}/.claude/pstack-models.md"
     [ -L "${tmp_home}/.codex/AGENTS.md" ]
     [ -L "${tmp_home}/.codex/skills/ctx-agent-history-search" ]
     [ -L "${tmp_home}/.hermes/SOUL.md" ]

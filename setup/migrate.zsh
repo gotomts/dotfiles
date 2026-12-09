@@ -883,6 +883,21 @@ migrate::health_check() {
         [[ -d "${hermes_plugin_dir}" ]] || failures+=("hermes-sync: ${hermes_plugin_dir} がありません")
     fi
 
+    # Hermes 版 pstack。条件は hermes-sync.zsh のゲート (Hermes 導入済み + hermes CLI あり) と
+    # 揃える。hermes はネイティブ版 = ${HOME}/.local/bin なので、root 起動の PATH では
+    # migrate::command_available だけだと見つからない (claude と同じ事情)。有効かどうかは
+    # CLI を叩かないと読めないので、ここでは配置先の有無だけを見る。
+    #
+    # この要件は hermes-sync への後付け。manifest が success のステップは再実行されないため、
+    # pstack 追加前に hermes-sync を済ませた既存 PC はここで落ちる。単体スクリプトの再実行
+    # (導入済みなら skip するので冪等) へ誘導する (jev-ultrafast の revision 確認と同じ扱い)。
+    if hermes::is_installed "${home_dir}" \
+        && { migrate::command_available hermes || [[ -x "${home_dir}/.local/bin/hermes" ]]; }; then
+        local hermes_pstack_dir
+        hermes_pstack_dir="$(hermes::pstack_plugin_dir "${home_dir}")"
+        [[ -d "${hermes_pstack_dir}" ]] || failures+=("hermes-sync: ${hermes_pstack_dir} がありません。zsh ${SETUP_DIR}/hermes-sync.zsh を再実行してください")
+    fi
+
     # herdr plugin の allowlist。パスは herdr-sync.zsh と同じ setup/lib/herdr.zsh の
     # 解決関数から引く（配置する側と確認する側で別々にパスを組み立てると、Herdr が
     # 設定ディレクトリの位置を変えたときに health check だけが古い場所を見に行く）。

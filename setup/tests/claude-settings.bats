@@ -65,6 +65,20 @@ SETTINGS="${REPO_ROOT}/claude/settings.json"
     [ "${status}" -eq 0 ]
 }
 
+# pstack (Claude Code 版) も claude-plugins-official 外。SessionStart routing を止める宣言は
+# settings.json ではなく pstack 公式の sheet (claude/pstack-models.md) 側にある (link.bats で検証)。
+# SessionStart hook を持つので、marketplace は hook を確認した commit へ固定する。plugin の source は
+# marketplace 内の相対パスなので、marketplace の ref が plugin の中身まで固定する。
+# 固定値を動かすときは hook を確かめ直してからここも一緒に変える。
+PSTACK_CLAUDE_REF='5613ca3276880e31a193fc10a899072f808968da'
+
+@test "pstack is enabled together with the marketplace it resolves through, pinned to the reviewed commit" {
+    run jq -e --arg ref "${PSTACK_CLAUDE_REF}" '.enabledPlugins["pstack@pstack-claude"] == true
+               and .extraKnownMarketplaces["pstack-claude"].source == {
+                   source: "github", repo: "michael-denyer/pstack-claude", ref: $ref }' "${SETTINGS}"
+    [ "${status}" -eq 0 ]
+}
+
 # enabledPlugins の <plugin>@<marketplace> は、その marketplace が宣言されて初めて解決できる。
 # context-mode 追加で踏みかけた穴なので、宣言全体に対する不変条件として残す。
 @test "every enabled plugin resolves to a declared marketplace" {
