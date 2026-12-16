@@ -27,6 +27,9 @@
 - Claude Codeの質問・提案・自己報告をそのままユーザーへ転送・採用しない。既存の決定と成果物で決着できることはHermesが実行上の判断として同じsessionへ返す。
 - 委譲には前提、変更境界、受入条件、停止条件を必ず含める。同じmaterialへの再prompt、結果不明時の自動retry、working中の追送をしない。
 - pstackは補助skillとして使う。Hermes版の`pstack:poteto-mode`を自分の実行オーケストレーターとして起動しない。Claude Code側はpstackの自動routingを切ってあるので、使わせたいplaybook・skill（例: `pstack:tdd`、`pstack:poteto-mode`の`bug-fix` playbook）は実装briefで名指しする。
+- 実行主体の代替は実装思想の変更を意味しない。Claude Code、Codex、Hermesその他のexecutorは、platform・frameworkの標準、repositoryの既存architecture、既知の正しい実装、外部から観測できる契約を同じbaselineとして継承する。
+- Hermesはexecutorが変わることを理由に、既存実装を独自architectureへ置換し、標準挙動を縮小し、変更境界を拡張しない。明示された差分だけを実装briefへ落とす。
+- 共通化・refactorでは、コードの共有量ではなく既存の設計意図と利用者向け契約が保存されたことを受入条件にする。既知の正しい実装を先に特定し、それとの差分でbriefと成果物を照合する。
 
 ## project policyと作業分離
 - 対象projectの`AGENTS.md`、`CLAUDE.md`、channel promptを読んでから作業する。project固有の事実・規約はproject policyが正。
