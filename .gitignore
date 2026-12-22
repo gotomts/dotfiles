@@ -17,3 +17,7 @@ claude/skills/synced/
 # Orca が ~/.claude/settings.json（この作業ツリーへの symlink）を書き換える直前に、
 # 実体の隣へ作るバックアップ。生成物なので追跡しない。
 claude/settings.json.bak
+
+# skill 更新処理が上書き前の旧版を退避する一時置き場。`~/.claude/skills` はこの
+# 作業ツリーへの symlink のため、退避物がここへ着地する。skill 本体は隠さない。
+claude/skills/.trash/
