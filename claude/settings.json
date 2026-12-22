@@ -289,7 +289,9 @@
     "1password@1password": false,
     "context-mode@context-mode": true,
     "yomiyasu@yomiyasu": true,
-    "pstack@pstack-claude": true
+    "pstack@pstack-claude": true,
+    "visual-explainer@visual-explainer-marketplace": true,
+    "hyperframes@hyperframes": true
   },
   "extraKnownMarketplaces": {
     "claude-collections": {
@@ -363,6 +365,20 @@
         "source": "github",
         "repo": "michael-denyer/pstack-claude",
         "ref": "5613ca3276880e31a193fc10a899072f808968da"
+      }
+    },
+    "visual-explainer-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "nicobailon/visual-explainer",
+        "ref": "916b21212eac7ed002d00ef5dd12695099775521"
+      }
+    },
+    "hyperframes": {
+      "source": {
+        "source": "github",
+        "repo": "heygen-com/hyperframes",
+        "ref": "c5637d3ddb69e96bb6b39b7c9117d4589910ab80"
       }
     }
   },

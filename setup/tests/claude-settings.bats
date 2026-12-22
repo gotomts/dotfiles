@@ -79,6 +79,27 @@ PSTACK_CLAUDE_REF='5613ca3276880e31a193fc10a899072f808968da'
     [ "${status}" -eq 0 ]
 }
 
+# Visual Explainer と HyperFrames も claude-plugins-official 外。どちらも上流 README の
+# Claude Code 公式経路 (marketplace add → plugin install) で入れ、marketplace を中身を確認した
+# commit へ固定する (pstack と同じ理由: marketplace の ref が plugin の中身まで固定する)。
+# key は上流 marketplace.json の name と一致させる (不一致だと claude-sync が毎回 add し直す)。
+VISUAL_EXPLAINER_REF='916b21212eac7ed002d00ef5dd12695099775521'
+HYPERFRAMES_REF='c5637d3ddb69e96bb6b39b7c9117d4589910ab80'
+
+@test "visual-explainer is enabled through its marketplace, pinned to the reviewed commit" {
+    run jq -e --arg ref "${VISUAL_EXPLAINER_REF}" '.enabledPlugins["visual-explainer@visual-explainer-marketplace"] == true
+               and .extraKnownMarketplaces["visual-explainer-marketplace"].source == {
+                   source: "github", repo: "nicobailon/visual-explainer", ref: $ref }' "${SETTINGS}"
+    [ "${status}" -eq 0 ]
+}
+
+@test "hyperframes is enabled through its marketplace, pinned to the reviewed commit" {
+    run jq -e --arg ref "${HYPERFRAMES_REF}" '.enabledPlugins["hyperframes@hyperframes"] == true
+               and .extraKnownMarketplaces["hyperframes"].source == {
+                   source: "github", repo: "heygen-com/hyperframes", ref: $ref }' "${SETTINGS}"
+    [ "${status}" -eq 0 ]
+}
+
 # enabledPlugins の <plugin>@<marketplace> は、その marketplace が宣言されて初めて解決できる。
 # context-mode 追加で踏みかけた穴なので、宣言全体に対する不変条件として残す。
 @test "every enabled plugin resolves to a declared marketplace" {
