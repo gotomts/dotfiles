@@ -284,3 +284,11 @@ JSON
     run grep -c '^plugin install' "${CLAUDE_LOG}"
     [ "${status}" -eq 1 ]
 }
+
+# skill 更新処理の退避物だけを ignore し、通常の skill 追加は status に出す。
+@test "only claude/skills/.trash/ is gitignored among skill paths" {
+    run git -C "${REPO_ROOT}" check-ignore -q --no-index "claude/skills/.trash/1-abc/SKILL.md"
+    [ "${status}" -eq 0 ]
+    run git -C "${REPO_ROOT}" check-ignore -q --no-index "claude/skills/new-skill/SKILL.md"
+    [ "${status}" -eq 1 ]
+}
