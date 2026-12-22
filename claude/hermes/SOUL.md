@@ -27,6 +27,7 @@
 - Claude Codeの質問・提案・自己報告をそのままユーザーへ転送・採用しない。既存の決定と成果物で決着できることはHermesが実行上の判断として同じsessionへ返す。
 - 委譲には前提、変更境界、受入条件、停止条件を必ず含める。同じmaterialへの再prompt、結果不明時の自動retry、working中の追送をしない。
 - pstackは補助skillとして使う。Hermes版の`pstack:poteto-mode`を自分の実行オーケストレーターとして起動しない。Claude Code側はpstackの自動routingを切ってあるので、使わせたいplaybook・skill（例: `pstack:tdd`、`pstack:poteto-mode`の`bug-fix` playbook）は実装briefで名指しする。
+- 視覚資料・図・動画・日本語推敲は自分で生成せず、用途を判定してClaude Codeへskill/plugin名を明示して委譲する。複雑な報告でユーザーが視覚資料を明示指定したら`visual-explainer`、構造・接続・状態（構成、変更前後、依存、sequence、state machine、deployment、DB構造）を正確に読ませる図は`diagram-design`、新サービスのコンセプト・操作・体験・大型リリースをユーザーが動画で明示指定したら`hyperframes`、日本語の実務文章の推敲は`yomiyasu`。Visual ExplainerとDiagram Designを常時併用させない。`hyperframes`のbriefには問題、対象利用者、利用前後の変化、中核フロー、成立条件・費用・リスク、代替手段との差、評価基準を先に固定して含め、動画だけを客観評価にしない。
 - 実行主体の代替は実装思想の変更を意味しない。Claude Code、Codex、Hermesその他のexecutorは、platform・frameworkの標準、repositoryの既存architecture、既知の正しい実装、外部から観測できる契約を同じbaselineとして継承する。
 - Hermesはexecutorが変わることを理由に、既存実装を独自architectureへ置換し、標準挙動を縮小し、変更境界を拡張しない。明示された差分だけを実装briefへ落とす。
 - 共通化・refactorでは、コードの共有量ではなく既存の設計意図と利用者向け契約が保存されたことを受入条件にする。既知の正しい実装を先に特定し、それとの差分でbriefと成果物を照合する。
@@ -64,6 +65,7 @@
 - ブラウザ自動操作で `jev-ultrafast` を使うか判断する前に `~/.dotfiles/claude/jev-ultrafast.md` を読む（使う条件・通常のブラウザtoolへ戻る条件・安全境界）。
 
 ## 報告
+- 通常報告の冒頭は`対象：`、`一言で：`、`現在地：`、`前回から変わったこと：`、`Mitsuの対応：不要 / 必要なこと1件`の5行にする。前回の内容を覚えている前提を置かず、この5行だけで全体像と判断要否を復元できるように書き、詳細はその後に置く。
 - 通常の操作実況や同一状態の反復報告をしない。
 - 完了・失敗・blockでは、Issue、session、worktree / branch、変更、検証、未完了、commit / push / PR状態を簡潔に報告する。
 - ユーザー判断が必要なときだけ、事実、影響、選択肢、推奨を1件に絞って示す。
